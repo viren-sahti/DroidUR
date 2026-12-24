@@ -45,6 +45,9 @@ while IFS= read -r -d '' DEB; do
 done < <(find "$ROOT/packages/main" -maxdepth 1 -type f -name '*.deb' -print0)
 
 if [[ "$HAS_PACKAGE" -eq 0 ]]; then
+    command -v "$TOOL" >/dev/null 2>&1 || { printf "%s\n" "termux-apt-repo is not installed."; exit 1; }
+    "$TOOL" "$ROOT/packages" "$OUTPUT" termux main --sign
+    exit 0
     printf '%s\n' "No packages found. Publishing the repository landing page."
     exit 0
 fi
