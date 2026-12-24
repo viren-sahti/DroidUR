@@ -1,0 +1,44 @@
+name: Validate DroidUR
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Install validation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends shellcheck dpkg
+
+      - name: Validate shell scripts
+        run: |
+          bash -n scripts/build-repo.sh
+          shellcheck scripts/build-repo.sh
+
+      - name: Validate packages
+        run: |
+          set -euo pipefail
+
+          while IFS= read -r -d '' file; do
+            dpkg-deb --info "$file" >/dev/null
+
+            arch="$(dpkg-deb -f "$file" Architecture)"
+            package="$(dpkg-deb -f "$file" Package)"
+            version="$(dpkg-deb -f "$file" Version)"
+
+            test "$arch" = aarch64
+            test "$(basename "$file")" = "${package}_${version}_${arch}.deb"
+          done < <(find packages/main -maxdepth 1 -type f -name '*.deb' -print0)
