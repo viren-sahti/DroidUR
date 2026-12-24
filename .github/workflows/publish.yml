@@ -27,7 +27,7 @@ jobs:
       pages: write
       id-token: write
     env:
-      GNUPGHOME: ${{ runner.temp }}/droidur-gnupg
+      GNUPGHOME: /tmp/droidur-gnupg
     steps:
       - name: Checkout
         uses: actions/checkout@v6
