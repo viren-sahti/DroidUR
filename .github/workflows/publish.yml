@@ -59,6 +59,16 @@ jobs:
         run: |
           bash scripts/build-repo.sh
 
+      - name: Ensure public repository files
+        run: |
+          test -s droidur-keyring.gpg
+          test -s droidur-public-key.asc
+          mkdir -p site
+          install -m 644 droidur-keyring.gpg site/droidur-keyring.gpg
+          install -m 644 droidur-public-key.asc site/droidur-public-key.asc
+          install -m 644 index.html site/index.html
+          touch site/.nojekyll
+
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
