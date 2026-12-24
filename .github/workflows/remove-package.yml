@@ -1,0 +1,88 @@
+name: Remove Package
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Package filename to remove
+        required: true
+        type: string
+      confirmation:
+        description: Type REMOVE to confirm
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: droidur-package-removal
+  cancel-in-progress: false
+
+jobs:
+  remove:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          ref: main
+
+      - name: Validate request
+        env:
+          PACKAGE: ${{ inputs.package }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$CONFIRMATION" != "REMOVE" ]]; then
+            echo "Confirmation failed."
+            exit 1
+          fi
+
+          if [[ ! "$PACKAGE" =~ ^[a-z0-9][a-z0-9+.-]*_[a-zA-Z0-9.+:~%-]+_aarch64\.deb$ ]]; then
+            echo "Invalid package filename."
+            exit 1
+          fi
+
+          if [[ "$PACKAGE" == *"/"* ]]; then
+            echo "Invalid package path."
+            exit 1
+          fi
+
+          if [[ ! -f "packages/main/$PACKAGE" ]]; then
+            echo "Package does not exist."
+            exit 1
+          fi
+
+          dpkg-deb --info "packages/main/$PACKAGE" >/dev/null
+
+          if [[ "$(dpkg-deb -f "packages/main/$PACKAGE" Architecture)" != "aarch64" ]]; then
+            echo "Package architecture mismatch."
+            exit 1
+          fi
+
+      - name: Remove package
+        env:
+          PACKAGE: ${{ inputs.package }}
+        run: |
+          set -euo pipefail
+
+          git rm -- "packages/main/$PACKAGE"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git commit -m "Remove package: $PACKAGE"
+          git push origin HEAD:main
+
+      - name: Trigger repository publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api \
+            --method POST \
+            "repos/${GITHUB_REPOSITORY}/actions/workflows/publish.yml/dispatches" \
+            -f ref=main
